@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/storefront-web
+  repository: registry.larkspan.example/larkspan-storefront-web
   tag: ""
 replicas: 2
 ports:

@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/storefront-bff
+  repository: registry.larkspan.example/larkspan-storefront-bff
   tag: ""
 replicas: 2
 ports:

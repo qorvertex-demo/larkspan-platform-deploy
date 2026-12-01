@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/review-service
+  repository: registry.larkspan.example/larkspan-review-service
   tag: ""
 replicas: 2
 ports:

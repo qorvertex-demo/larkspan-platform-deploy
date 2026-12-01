@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/catalog-service
+  repository: registry.larkspan.example/larkspan-catalog-service
   tag: ""
 replicas: 2
 ports:

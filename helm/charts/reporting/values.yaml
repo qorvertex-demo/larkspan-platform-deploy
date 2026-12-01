@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/reporting
+  repository: registry.larkspan.example/larkspan-reporting
   tag: ""
 replicas: 2
 ports:

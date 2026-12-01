@@ -40,7 +40,7 @@ services:
   # the SQL Server driver module) is configured by erp-order-service's
   # wildfly/configure.cli, once per server, as that repository's README says.
   erp-order-service:
-    image: registry.larkspan.example/erp-order-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-erp-order-service:${LARKSPAN_TAG:-main}
     environment:
       JAVA_OPTS: >-
         -Derp.db.host=erp-db -Derp.db.user=erp_app
@@ -55,7 +55,7 @@ services:
   # deployments and exits. It must start after erp-order-service has mounted
   # (and so filled) the volume.
   erp-billing:
-    image: registry.larkspan.example/erp-billing:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-erp-billing:${LARKSPAN_TAG:-main}
     entrypoint: ["cp", "/opt/jboss/wildfly/standalone/deployments/erp-billing.war", "/deploy/"]
     volumes:
       - erp-deployments:/deploy
@@ -66,7 +66,7 @@ services:
 
   # The strangler: every legacy order is republished on Kafka (docker-compose.new.yml).
   order-events-bridge:
-    image: registry.larkspan.example/order-events-bridge:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-order-events-bridge:${LARKSPAN_TAG:-main}
     environment:
       ARTEMIS_URL: tcp://erp-order-service:8080?httpUpgradeEnabled=true
       ARTEMIS_USER: bridge
@@ -92,7 +92,7 @@ services:
     image: redis:7-alpine
 
   warehouse:
-    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-warehouse:${LARKSPAN_TAG:-main}
     environment:
       WAREHOUSE_DB_HOST: warehouse-mysql
       WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?set in .env}
@@ -105,7 +105,7 @@ services:
     depends_on: [warehouse-mysql, warehouse-redis]
 
   warehouse-worker:
-    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-warehouse:${LARKSPAN_TAG:-main}
     command: ["bundle", "exec", "sidekiq"]
     environment:
       WAREHOUSE_DB_HOST: warehouse-mysql
@@ -115,7 +115,7 @@ services:
     depends_on: [warehouse-mysql, warehouse-redis]
 
   warehouse-consumer:
-    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-warehouse:${LARKSPAN_TAG:-main}
     command: ["bin/rails", "runner", "FulfillmentConsumer.new.run"]
     environment:
       WAREHOUSE_DB_HOST: warehouse-mysql
@@ -137,7 +137,7 @@ services:
       - portal-data:/var/lib/mysql
 
   partner-portal:
-    image: registry.larkspan.example/partner-portal:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-partner-portal:${LARKSPAN_TAG:-main}
     environment:
       APP_KEY: ${PORTAL_APP_KEY:?set in .env}
       DB_HOST: portal-mysql

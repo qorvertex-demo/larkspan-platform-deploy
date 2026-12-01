@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/payment-service
+  repository: registry.larkspan.example/larkspan-payment-service
   tag: ""
 replicas: 2
 ports:

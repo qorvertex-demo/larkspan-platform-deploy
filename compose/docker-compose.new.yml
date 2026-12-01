@@ -68,7 +68,7 @@ services:
 
   # --- services ---------------------------------------------------------------
   catalog-service:
-    image: registry.larkspan.example/catalog-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-catalog-service:${LARKSPAN_TAG:-main}
     environment:
       DATABASE_URL: postgres://catalog_service:${CATALOG_DB_PASSWORD:?set in .env}@commerce-db:5432/larkspan?search_path=commerce
       REDIS_ADDR: redis:6379
@@ -76,7 +76,7 @@ services:
     depends_on: [commerce-migrate, redis, kafka]
 
   order-service:
-    image: registry.larkspan.example/order-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-order-service:${LARKSPAN_TAG:-main}
     environment:
       DATABASE_URL: jdbc:postgresql://commerce-db:5432/larkspan
       DATABASE_USER: order_service
@@ -90,7 +90,7 @@ services:
     depends_on: [commerce-migrate, catalog-service, payment-service, kafka, rabbitmq]
 
   inventory-service:
-    image: registry.larkspan.example/inventory-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-inventory-service:${LARKSPAN_TAG:-main}
     environment:
       ConnectionStrings__Commerce: Host=commerce-db;Database=larkspan;Username=inventory_service;Password=${INVENTORY_DB_PASSWORD:?set in .env}
       # The ERP is reached across the shared network (docker-compose.legacy.yml's erp-db).
@@ -99,34 +99,34 @@ services:
     depends_on: [commerce-migrate, kafka]
 
   payment-service:
-    image: registry.larkspan.example/payment-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-payment-service:${LARKSPAN_TAG:-main}
     environment:
       DATABASE_URL: postgresql+psycopg://payment_service:${PAYMENT_DB_PASSWORD:?set in .env}@commerce-db:5432/larkspan
       RABBITMQ_URL: amqp://larkspan:${RABBITMQ_PASSWORD:?set in .env}@rabbitmq:5672/%2F
     depends_on: [commerce-migrate, rabbitmq]
 
   review-service:
-    image: registry.larkspan.example/review-service:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-review-service:${LARKSPAN_TAG:-main}
     environment:
       MONGO_URL: mongodb://mongo:27017/reviews
       KAFKA_BROKERS: kafka:9092
     depends_on: [mongo, kafka]
 
   storefront-bff:
-    image: registry.larkspan.example/storefront-bff:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-storefront-bff:${LARKSPAN_TAG:-main}
     environment:
       CATALOG_GRPC_ADDR: catalog-service:9090
       ORDER_SERVICE_URL: http://order-service:8080
     depends_on: [catalog-service, order-service]
 
   storefront-web:
-    image: registry.larkspan.example/storefront-web:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-storefront-web:${LARKSPAN_TAG:-main}
     ports:
       - "8080:80"
     depends_on: [storefront-bff]
 
   reporting:
-    image: registry.larkspan.example/reporting:${LARKSPAN_TAG:-main}
+    image: registry.larkspan.example/larkspan-reporting:${LARKSPAN_TAG:-main}
     environment:
       REPORTING_DB_HOST: commerce-db
       REPORTING_DB_NAME: larkspan

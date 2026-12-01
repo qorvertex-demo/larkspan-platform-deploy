@@ -1,5 +1,5 @@
 image:
-  repository: registry.larkspan.example/order-service
+  repository: registry.larkspan.example/larkspan-order-service
   tag: ""
 replicas: 2
 ports:
