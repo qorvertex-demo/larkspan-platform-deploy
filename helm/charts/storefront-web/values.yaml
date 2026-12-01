@@ -1,0 +1,16 @@
+image:
+  repository: registry.larkspan.example/storefront-web
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 80
+env: []
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv: {}
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

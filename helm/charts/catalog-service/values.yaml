@@ -1,0 +1,23 @@
+image:
+  repository: registry.larkspan.example/catalog-service
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 8080
+  - name: grpc
+    port: 9090
+env:
+  - name: REDIS_ADDR
+    value: "redis:6379"
+  - name: KAFKA_BROKERS
+    value: "larkspan-kafka-bootstrap:9092"
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv:
+  DATABASE_URL: database-url
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

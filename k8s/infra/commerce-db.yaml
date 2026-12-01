@@ -1,0 +1,11 @@
+# The commerce database is managed PostgreSQL outside the cluster. Services
+# reach it as commerce-db, exactly as in compose; only this name moves.
+# Its schema is changed only by the commerce-db repository's Flyway migrations.
+apiVersion: v1
+kind: Service
+metadata:
+  name: commerce-db
+  namespace: larkspan
+spec:
+  type: ExternalName
+  externalName: commerce-db.prod.larkspan.example

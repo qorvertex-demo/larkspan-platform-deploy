@@ -1,0 +1,58 @@
+# Kafka through the Strimzi operator (installed cluster-wide by the platform
+# team). Services reach it at larkspan-kafka-bootstrap:9092.
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaNodePool
+metadata:
+  name: brokers
+  namespace: larkspan
+  labels:
+    strimzi.io/cluster: larkspan
+spec:
+  replicas: 3
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 50Gi
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: Kafka
+metadata:
+  name: larkspan
+  namespace: larkspan
+  annotations:
+    strimzi.io/kraft: enabled
+    strimzi.io/node-pools: enabled
+spec:
+  kafka:
+    version: 3.8.0
+    listeners:
+      - {name: plain, port: 9092, type: internal, tls: false}
+    config:
+      default.replication.factor: 3
+      min.insync.replicas: 2
+  entityOperator:
+    topicOperator: {}
+---
+# The topics the platform owns. order.placed carries both generations' orders
+# (order-service, and order-events-bridge for the ERP's).
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: order.placed
+  namespace: larkspan
+  labels:
+    strimzi.io/cluster: larkspan
+spec:
+  partitions: 12
+  replicas: 3
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: product.updated
+  namespace: larkspan
+  labels:
+    strimzi.io/cluster: larkspan
+spec:
+  partitions: 6
+  replicas: 3

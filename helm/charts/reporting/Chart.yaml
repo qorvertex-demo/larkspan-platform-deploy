@@ -1,0 +1,10 @@
+apiVersion: v2
+name: reporting
+description: "Finance and merchandising reports."
+type: application
+version: 1.3.0
+appVersion: "main"
+dependencies:
+  - name: larkspan-service
+    version: 1.3.0
+    repository: file://../../larkspan-service

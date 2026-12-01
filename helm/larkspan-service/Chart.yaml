@@ -1,0 +1,5 @@
+apiVersion: v2
+name: larkspan-service
+description: The Deployment and Service every Larkspan service chart renders. A library chart; it installs nothing itself.
+type: library
+version: 1.3.0

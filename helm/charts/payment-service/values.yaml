@@ -1,0 +1,18 @@
+image:
+  repository: registry.larkspan.example/payment-service
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 8000
+env: []
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv:
+  DATABASE_URL: database-url
+  RABBITMQ_URL: rabbitmq-url
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

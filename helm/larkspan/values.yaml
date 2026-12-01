@@ -1,0 +1,12 @@
+# Each key is a service chart; anything under it overrides that chart's values.
+# The tag is set by the release pipeline (--set <chart>.image.tag=<sha>).
+catalog-service: {}
+order-service: {}
+inventory-service: {}
+payment-service: {}
+review-service:
+  replicas: 1
+storefront-bff: {}
+storefront-web: {}
+reporting:
+  replicas: 1

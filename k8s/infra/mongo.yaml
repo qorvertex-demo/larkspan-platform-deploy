@@ -1,0 +1,41 @@
+# review-service's store. One member: reviews can be rebuilt from Kafka.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  namespace: larkspan
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: mongo}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: mongo}
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          ports:
+            - {name: mongo, containerPort: 27017}
+          volumeMounts:
+            - {name: data, mountPath: /data/db}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: larkspan
+spec:
+  clusterIP: None
+  selector: {app.kubernetes.io/name: mongo}
+  ports:
+    - {name: mongo, port: 27017, targetPort: mongo}

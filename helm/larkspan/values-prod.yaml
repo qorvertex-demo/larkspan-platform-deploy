@@ -1,0 +1,9 @@
+# Production: more replicas where the storefront's traffic lands.
+order-service:
+  replicas: 4
+storefront-bff:
+  replicas: 4
+storefront-web:
+  replicas: 3
+catalog-service:
+  replicas: 3

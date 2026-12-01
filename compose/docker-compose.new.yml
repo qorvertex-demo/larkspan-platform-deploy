@@ -1,0 +1,148 @@
+# The 2023 platform: storefront, services and their brokers, for local
+# development and the integration environment. Production runs the same images
+# on Kubernetes (helm/larkspan).
+#
+#   docker network create larkspan        # shared with docker-compose.legacy.yml
+#   cp .env.example .env                  # then fill in the passwords
+#   docker compose -f compose/docker-compose.new.yml --env-file .env up -d
+#
+# Expects the commerce-db repository checked out beside this one, for its
+# Flyway migrations.
+name: larkspan-new
+
+services:
+  # --- data and brokers -------------------------------------------------------
+  commerce-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: larkspan
+      POSTGRES_USER: larkspan_owner
+      POSTGRES_PASSWORD: ${COMMERCE_DB_OWNER_PASSWORD:?set in .env}
+    volumes:
+      - commerce-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U larkspan_owner -d larkspan"]
+      interval: 5s
+      retries: 20
+
+  commerce-migrate:
+    image: flyway/flyway:10-alpine
+    command: -configFiles=/flyway/conf/flyway.conf migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://commerce-db:5432/larkspan
+      FLYWAY_USER: larkspan_owner
+      FLYWAY_PASSWORD: ${COMMERCE_DB_OWNER_PASSWORD:?set in .env}
+    volumes:
+      - ../../larkspan-commerce-db/db/migration:/flyway/db/migration:ro
+      - ../../larkspan-commerce-db/flyway.conf:/flyway/conf/flyway.conf:ro
+    working_dir: /flyway
+    depends_on:
+      commerce-db:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - review-data:/data/db
+
+  kafka:
+    image: apache/kafka:3.8.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: larkspan
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
+
+  # --- services ---------------------------------------------------------------
+  catalog-service:
+    image: registry.larkspan.example/catalog-service:${LARKSPAN_TAG:-main}
+    environment:
+      DATABASE_URL: postgres://catalog_service:${CATALOG_DB_PASSWORD:?set in .env}@commerce-db:5432/larkspan?search_path=commerce
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+    depends_on: [commerce-migrate, redis, kafka]
+
+  order-service:
+    image: registry.larkspan.example/order-service:${LARKSPAN_TAG:-main}
+    environment:
+      DATABASE_URL: jdbc:postgresql://commerce-db:5432/larkspan
+      DATABASE_USER: order_service
+      DATABASE_PASSWORD: ${ORDER_DB_PASSWORD:?set in .env}
+      CATALOG_SERVICE_TARGET: catalog-service:9090
+      PAYMENT_SERVICE_URL: http://payment-service:8000
+      KAFKA_BROKERS: kafka:9092
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: larkspan
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set in .env}
+    depends_on: [commerce-migrate, catalog-service, payment-service, kafka, rabbitmq]
+
+  inventory-service:
+    image: registry.larkspan.example/inventory-service:${LARKSPAN_TAG:-main}
+    environment:
+      ConnectionStrings__Commerce: Host=commerce-db;Database=larkspan;Username=inventory_service;Password=${INVENTORY_DB_PASSWORD:?set in .env}
+      # The ERP is reached across the shared network (docker-compose.legacy.yml's erp-db).
+      ConnectionStrings__Erp: Server=erp-db;Database=LarkspanERP;User Id=inventory_ro;Password=${ERP_INVENTORY_PASSWORD:?set in .env};TrustServerCertificate=True
+      Kafka__BootstrapServers: kafka:9092
+    depends_on: [commerce-migrate, kafka]
+
+  payment-service:
+    image: registry.larkspan.example/payment-service:${LARKSPAN_TAG:-main}
+    environment:
+      DATABASE_URL: postgresql+psycopg://payment_service:${PAYMENT_DB_PASSWORD:?set in .env}@commerce-db:5432/larkspan
+      RABBITMQ_URL: amqp://larkspan:${RABBITMQ_PASSWORD:?set in .env}@rabbitmq:5672/%2F
+    depends_on: [commerce-migrate, rabbitmq]
+
+  review-service:
+    image: registry.larkspan.example/review-service:${LARKSPAN_TAG:-main}
+    environment:
+      MONGO_URL: mongodb://mongo:27017/reviews
+      KAFKA_BROKERS: kafka:9092
+    depends_on: [mongo, kafka]
+
+  storefront-bff:
+    image: registry.larkspan.example/storefront-bff:${LARKSPAN_TAG:-main}
+    environment:
+      CATALOG_GRPC_ADDR: catalog-service:9090
+      ORDER_SERVICE_URL: http://order-service:8080
+    depends_on: [catalog-service, order-service]
+
+  storefront-web:
+    image: registry.larkspan.example/storefront-web:${LARKSPAN_TAG:-main}
+    ports:
+      - "8080:80"
+    depends_on: [storefront-bff]
+
+  reporting:
+    image: registry.larkspan.example/reporting:${LARKSPAN_TAG:-main}
+    environment:
+      REPORTING_DB_HOST: commerce-db
+      REPORTING_DB_NAME: larkspan
+      REPORTING_DB_USER: reporting
+      REPORTING_DB_PASSWORD: ${REPORTING_DB_PASSWORD:?set in .env}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set in .env}
+      DJANGO_ALLOWED_HOSTS: reporting,localhost
+    ports:
+      - "8081:8000"
+    depends_on: [commerce-migrate]
+
+volumes:
+  commerce-data:
+  review-data:
+
+networks:
+  default:
+    name: larkspan
+    external: true

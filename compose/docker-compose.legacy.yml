@@ -1,0 +1,172 @@
+# The ERP generation (2009) and the two acquired applications, as they run in
+# the integration environment. In production the ERP's two WARs share one
+# WildFly server on a Windows VM and store-admin runs on IIS beside it; neither
+# is containerised there.
+#
+#   docker network create larkspan        # shared with docker-compose.new.yml
+#   docker compose -f compose/docker-compose.legacy.yml --env-file .env up -d
+#
+# Expects the erp-db repository checked out beside this one, for its schema and
+# procedures. SQL Server here is the Developer edition, which is licensed for
+# development and test only.
+name: larkspan-legacy
+
+services:
+  # --- the ERP ----------------------------------------------------------------
+  erp-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${ERP_SA_PASSWORD:?set in .env}
+    volumes:
+      - erp-data:/var/opt/mssql
+
+  erp-db-init:
+    image: mcr.microsoft.com/mssql-tools
+    entrypoint: ["/bin/bash", "/scripts/apply.sh"]
+    environment:
+      SA_PASSWORD: ${ERP_SA_PASSWORD:?set in .env}
+    volumes:
+      - ./erp-db/apply.sh:/scripts/apply.sh:ro
+      - ../../larkspan-erp-db:/erp-db:ro
+    depends_on: [erp-db]
+
+  # ONE WildFly server runs both ERP applications, as in production: billing's
+  # MDB subscribes to the OrderSubmitted topic on this server's own broker.
+  # The deployments folder is a named volume; Docker fills an empty volume from
+  # the image, so it starts holding erp-order-service.war, and erp-billing
+  # (below) adds its WAR beside it. The server itself (ErpDS, the destinations,
+  # the SQL Server driver module) is configured by erp-order-service's
+  # wildfly/configure.cli, once per server, as that repository's README says.
+  erp-order-service:
+    image: registry.larkspan.example/erp-order-service:${LARKSPAN_TAG:-main}
+    environment:
+      JAVA_OPTS: >-
+        -Derp.db.host=erp-db -Derp.db.user=erp_app
+        -Derp.db.password=${ERP_APP_PASSWORD:?set in .env}
+    volumes:
+      - erp-deployments:/opt/jboss/wildfly/standalone/deployments
+    ports:
+      - "8180:8080"
+    depends_on: [erp-db-init]
+
+  # Not a server of its own: copies erp-billing.war into the ERP server's
+  # deployments and exits. It must start after erp-order-service has mounted
+  # (and so filled) the volume.
+  erp-billing:
+    image: registry.larkspan.example/erp-billing:${LARKSPAN_TAG:-main}
+    entrypoint: ["cp", "/opt/jboss/wildfly/standalone/deployments/erp-billing.war", "/deploy/"]
+    volumes:
+      - erp-deployments:/deploy
+    restart: "no"
+    depends_on:
+      erp-order-service:
+        condition: service_started
+
+  # The strangler: every legacy order is republished on Kafka (docker-compose.new.yml).
+  order-events-bridge:
+    image: registry.larkspan.example/order-events-bridge:${LARKSPAN_TAG:-main}
+    environment:
+      ARTEMIS_URL: tcp://erp-order-service:8080?httpUpgradeEnabled=true
+      ARTEMIS_USER: bridge
+      ARTEMIS_PASSWORD: ${ARTEMIS_BRIDGE_PASSWORD:?set in .env}
+      COMMERCE_DB_URL: jdbc:postgresql://commerce-db:5432/larkspan
+      COMMERCE_DB_USER: bridge
+      COMMERCE_DB_PASSWORD: ${BRIDGE_DB_PASSWORD:?set in .env}
+      KAFKA_BROKERS: kafka:9092
+    depends_on: [erp-order-service]
+
+  # --- warehouse (acquired 2019, Rails) ---------------------------------------
+  warehouse-mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: warehouse
+      MYSQL_USER: warehouse
+      MYSQL_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?set in .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - warehouse-data:/var/lib/mysql
+
+  warehouse-redis:
+    image: redis:7-alpine
+
+  warehouse:
+    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    environment:
+      WAREHOUSE_DB_HOST: warehouse-mysql
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?set in .env}
+      REDIS_URL: redis://warehouse-redis:6379/0
+      RABBITMQ_URL: amqp://larkspan:${RABBITMQ_PASSWORD:?set in .env}@rabbitmq:5672
+      ORDER_SERVICE_URL: http://order-service:8080
+      SECRET_KEY_BASE: ${WAREHOUSE_SECRET_KEY_BASE:?set in .env}
+    ports:
+      - "8182:3000"
+    depends_on: [warehouse-mysql, warehouse-redis]
+
+  warehouse-worker:
+    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    command: ["bundle", "exec", "sidekiq"]
+    environment:
+      WAREHOUSE_DB_HOST: warehouse-mysql
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?set in .env}
+      REDIS_URL: redis://warehouse-redis:6379/0
+      SECRET_KEY_BASE: ${WAREHOUSE_SECRET_KEY_BASE:?set in .env}
+    depends_on: [warehouse-mysql, warehouse-redis]
+
+  warehouse-consumer:
+    image: registry.larkspan.example/warehouse:${LARKSPAN_TAG:-main}
+    command: ["bin/rails", "runner", "FulfillmentConsumer.new.run"]
+    environment:
+      WAREHOUSE_DB_HOST: warehouse-mysql
+      WAREHOUSE_DB_PASSWORD: ${WAREHOUSE_DB_PASSWORD:?set in .env}
+      REDIS_URL: redis://warehouse-redis:6379/0
+      RABBITMQ_URL: amqp://larkspan:${RABBITMQ_PASSWORD:?set in .env}@rabbitmq:5672
+      SECRET_KEY_BASE: ${WAREHOUSE_SECRET_KEY_BASE:?set in .env}
+    depends_on: [warehouse-mysql]
+
+  # --- partner-portal (acquired 2021, Laravel) --------------------------------
+  portal-mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: partner_portal
+      MYSQL_USER: portal
+      MYSQL_PASSWORD: ${PORTAL_DB_PASSWORD:?set in .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - portal-data:/var/lib/mysql
+
+  partner-portal:
+    image: registry.larkspan.example/partner-portal:${LARKSPAN_TAG:-main}
+    environment:
+      APP_KEY: ${PORTAL_APP_KEY:?set in .env}
+      DB_HOST: portal-mysql
+      DB_DATABASE: partner_portal
+      DB_USERNAME: portal
+      DB_PASSWORD: ${PORTAL_DB_PASSWORD:?set in .env}
+      COMMERCE_DB_HOST: commerce-db
+      COMMERCE_DB_DATABASE: larkspan
+      COMMERCE_DB_USERNAME: partner_portal_ro
+      COMMERCE_DB_PASSWORD: ${PORTAL_COMMERCE_PASSWORD:?set in .env}
+      ORDER_SERVICE_URL: http://order-service:8080
+    depends_on: [portal-mysql]
+
+  # php-fpm speaks FastCGI only; nginx serves the portal.
+  partner-portal-web:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./partner-portal/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8183:80"
+    depends_on: [partner-portal]
+
+volumes:
+  erp-data:
+  erp-deployments:
+  warehouse-data:
+  portal-data:
+
+networks:
+  default:
+    name: larkspan
+    external: true

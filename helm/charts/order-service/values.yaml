@@ -1,0 +1,32 @@
+image:
+  repository: registry.larkspan.example/order-service
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 8080
+env:
+  - name: DATABASE_URL
+    value: "jdbc:postgresql://commerce-db:5432/larkspan"
+  - name: DATABASE_USER
+    value: "order_service"
+  - name: CATALOG_SERVICE_TARGET
+    value: "catalog-service:9090"
+  - name: PAYMENT_SERVICE_URL
+    value: "http://payment-service:8000"
+  - name: KAFKA_BROKERS
+    value: "larkspan-kafka-bootstrap:9092"
+  - name: RABBITMQ_HOST
+    value: "larkspan-rabbitmq"
+  - name: RABBITMQ_USER
+    value: "orders"
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv:
+  DATABASE_PASSWORD: database-password
+  RABBITMQ_PASSWORD: rabbitmq-password
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

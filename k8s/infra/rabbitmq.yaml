@@ -1,0 +1,11 @@
+# RabbitMQ through the RabbitMQ Cluster Operator. Work queues between
+# order-service, payment-service and the warehouse. Reached as larkspan-rabbitmq.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: larkspan-rabbitmq
+  namespace: larkspan
+spec:
+  replicas: 3
+  persistence:
+    storage: 20Gi

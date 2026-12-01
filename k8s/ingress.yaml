@@ -1,0 +1,42 @@
+# The public entry points. TLS is terminated by the ingress controller with the
+# certificate cert-manager keeps in larkspan-tls.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: larkspan
+  namespace: larkspan
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [www.larkspan.example, reporting.larkspan.example]
+      secretName: larkspan-tls
+  rules:
+    - host: www.larkspan.example
+      http:
+        paths:
+          - path: /graphql
+            pathType: Prefix
+            backend:
+              service:
+                name: storefront-bff
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: storefront-web
+                port:
+                  name: http
+    - host: reporting.larkspan.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: reporting
+                port:
+                  name: http

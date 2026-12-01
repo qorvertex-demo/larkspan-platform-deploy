@@ -1,0 +1,10 @@
+apiVersion: v2
+name: catalog-service
+description: "Product catalogue: gRPC for the storefront, REST for partners."
+type: application
+version: 1.3.0
+appVersion: "main"
+dependencies:
+  - name: larkspan-service
+    version: 1.3.0
+    repository: file://../../larkspan-service

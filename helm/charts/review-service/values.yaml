@@ -1,0 +1,20 @@
+image:
+  repository: registry.larkspan.example/review-service
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 3000
+env:
+  - name: MONGO_URL
+    value: "mongodb://mongo:27017/reviews"
+  - name: KAFKA_BROKERS
+    value: "larkspan-kafka-bootstrap:9092"
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv: {}
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

@@ -1,0 +1,20 @@
+image:
+  repository: registry.larkspan.example/inventory-service
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 8080
+env:
+  - name: Kafka__BootstrapServers
+    value: "larkspan-kafka-bootstrap:9092"
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv:
+  ConnectionStrings__Commerce: commerce-connection
+  ConnectionStrings__Erp: erp-connection
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

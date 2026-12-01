@@ -1,0 +1,20 @@
+image:
+  repository: registry.larkspan.example/storefront-bff
+  tag: ""
+replicas: 2
+ports:
+  - name: http
+    port: 4000
+env:
+  - name: CATALOG_GRPC_ADDR
+    value: "catalog-service:9090"
+  - name: ORDER_SERVICE_URL
+    value: "http://order-service:8080"
+# Read from the Secret named after this chart, created by the platform team.
+secretEnv: {}
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

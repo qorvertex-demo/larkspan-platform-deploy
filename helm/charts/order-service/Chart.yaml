@@ -1,0 +1,10 @@
+apiVersion: v2
+name: order-service
+description: "Places and tracks orders."
+type: application
+version: 1.3.0
+appVersion: "main"
+dependencies:
+  - name: larkspan-service
+    version: 1.3.0
+    repository: file://../../larkspan-service

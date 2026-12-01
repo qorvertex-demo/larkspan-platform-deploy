@@ -1,0 +1,31 @@
+apiVersion: v2
+name: larkspan
+description: The 2023 Larkspan platform on Kubernetes. One release per environment; each service is its own chart under helm/charts.
+type: application
+version: 1.3.0
+appVersion: "main"
+dependencies:
+  - name: catalog-service
+    version: 1.3.0
+    repository: file://../charts/catalog-service
+  - name: order-service
+    version: 1.3.0
+    repository: file://../charts/order-service
+  - name: inventory-service
+    version: 1.3.0
+    repository: file://../charts/inventory-service
+  - name: payment-service
+    version: 1.3.0
+    repository: file://../charts/payment-service
+  - name: review-service
+    version: 1.3.0
+    repository: file://../charts/review-service
+  - name: storefront-bff
+    version: 1.3.0
+    repository: file://../charts/storefront-bff
+  - name: storefront-web
+    version: 1.3.0
+    repository: file://../charts/storefront-web
+  - name: reporting
+    version: 1.3.0
+    repository: file://../charts/reporting
