@@ -12,7 +12,7 @@ it is wired to.
 | | generation | runs where |
 |---|---|---|
 | `compose/docker-compose.new.yml` | 2023 platform | integration environment and laptops |
-| `compose/docker-compose.legacy.yml` | ERP (2009) + the acquired warehouse and partner portal | integration environment |
+| `compose/docker-compose.legacy.yml` | ERP (2014) + the acquired warehouse and partner portal | integration environment |
 | `helm/` | 2023 platform | production Kubernetes, one release per environment |
 | `k8s/` | 2023 platform's data stores and ingress | production Kubernetes (Kustomize) |
 
